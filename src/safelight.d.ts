@@ -2,7 +2,7 @@
 // standalone bundles, so the host's types are declared here rather than
 // imported; each declaration mirrors src/extensions/types.ts in the app.
 
-import type { ComponentType } from "react";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 export type GlslType =
   | "float" | "int" | "bool"
@@ -59,6 +59,10 @@ export interface ProcessingStageContribution {
    *  mask's values, blended by its coverage (Safelight 3.1.0, process version 2
    *  photos). */
   mask?: { maskable: true };
+  /** Uniform key → value: while every listed uniform holds its value the stage
+   *  is a no-op, and the host leaves it out of the program (Safelight 3.2.1;
+   *  older builds ignore it). */
+  dormantWhen?: Readonly<Record<string, number>>;
 }
 
 export interface PanelDockDefault {
@@ -157,9 +161,10 @@ export interface SafelightAPI {
   /** Shared, theme-styled UI kit (core ≥ 2.4.3). */
   ui: {
     Select: ComponentType<SelectProps>;
+    /** A flex column; gap defaults to 8. */
+    Stack: ComponentType<{ children?: ReactNode; gap?: number; style?: CSSProperties }>;
     tokens: {
       surface0: string;
-      textMuted: string;
     };
   };
 }

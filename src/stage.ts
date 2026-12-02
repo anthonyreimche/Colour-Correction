@@ -24,11 +24,13 @@ import {
   BOARD_MAX,
   D50_WHITE,
   DEFAULT_PARAMS,
+  DOT_STEP,
   LAB_EPSILON,
   LAB_KAPPA,
   PARAM_KEYS,
   SATURATION_MAX,
   SATURATION_MIN,
+  SATURATION_STEP,
   SRGB_TO_XYZ_D50,
   STAGE_ID,
   XYZ_D50_TO_SRGB,
@@ -120,8 +122,8 @@ const UNIFORMS: UniformDeclaration[] = PARAM_KEYS.map((key) => ({
   default: DEFAULT_PARAMS[key],
   range:
     key === "saturation"
-      ? { min: SATURATION_MIN, max: SATURATION_MAX, step: 0.01 }
-      : { min: -BOARD_MAX, max: BOARD_MAX, step: 0.5 },
+      ? { min: SATURATION_MIN, max: SATURATION_MAX, step: SATURATION_STEP }
+      : { min: -BOARD_MAX, max: BOARD_MAX, step: DOT_STEP },
   label: LABELS[key],
 }));
 
@@ -137,5 +139,6 @@ export function colourCorrectionStage(): ProcessingStageContribution {
     // A mask's copy runs at the defaults until its board moves, so the gate
     // keeps an untouched mask bit-exact too.
     mask: { maskable: true },
+    dormantWhen: Object.fromEntries(PARAM_KEYS.map((k) => [k, DEFAULT_PARAMS[k]])),
   };
 }

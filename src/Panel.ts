@@ -5,9 +5,11 @@
 // Hovering picks the dot under the pointer; pressing and dragging moves it
 // (a press that does not travel is a click, so double-click never nudges the
 // dot); double-click resets the picked dot, or everything when none is
-// picked; the wheel steps saturation; arrow keys nudge the picked dot (Shift
-// coarse, Ctrl fine). A drag commits on release; wheel and keys commit after a
-// short pause so one gesture is one undo entry. Rendered with the host's React
+// picked; Shift+wheel steps saturation and a plain wheel scrolls the panel, as
+// on every core control; arrow keys nudge the picked dot (Shift coarse, Ctrl
+// fine) and Page Up / Page Down pick the light / dark dot, which keyboard focus
+// also does. A drag commits on release; wheel and keys commit after a short
+// pause so one gesture is one undo entry. Rendered with the host's React
 // through createElement — no JSX, nothing to resolve at bundle time.
 //
 // It edits whatever useParamScope hands it: the photo's bag in the dock, a
@@ -24,12 +26,13 @@ import {
   SATURATION_MAX,
   SATURATION_MIN,
   bagPatch,
+  boardWheel,
   moveDot,
   nudgeDot,
   pickDot,
   readParams,
   resetDot,
-  wheelSaturation,
+  setSaturation,
   type Dot,
   type Params,
 } from "./model";
@@ -50,8 +53,13 @@ const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],
 };
 
+const PICK_KEYS: Record<string, Dot> = {
+  PageUp: "hi",
+  PageDown: "lo",
+};
+
 const TOOLTIP =
-  "drag the line for split-toning. bright means highlights, dark means shadows. use mouse wheel to change saturation.";
+  "Drag the light dot to tint highlights and the dark dot to tint shadows. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.";
 
 interface Press {
   x: number;
@@ -64,7 +72,7 @@ type CanvasPointerEvent = ReactPointerEvent<HTMLCanvasElement>;
 export function ColourCorrectionPanel() {
   const { createElement: h, useEffect, useRef, useState } = api().react;
   const { Slider } = api().components;
-  const { Select, tokens } = api().ui;
+  const { Select, Stack, tokens } = api().ui;
   const scope = api().develop.useParamScope();
 
   const bag = scope.getParams();
@@ -77,6 +85,11 @@ export function ColourCorrectionPanel() {
   const [selected, setSelected] = useState<Dot | null>(null);
   const [size, setSize] = useState(240);
   const [pressing, setPressing] = useState(false);
+  // Core reads data-keyboard-capture as a text field's and then keeps
+  // Ctrl/Cmd+Z, Y, A, C, V and X for the field. The board types nothing and
+  // needs the capture only for its bare arrows, so it drops the attribute while
+  // Ctrl or Cmd is down and the app's undo, redo, copy and paste still fire.
+  const [shortcutHeld, setShortcutHeld] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pressRef = useRef<Press | null>(null);
@@ -112,15 +125,18 @@ export function ColourCorrectionPanel() {
     return () => ro.disconnect();
   }, []);
 
-  // Attached natively and non-passive so the dock does not scroll; React's
-  // onWheel is passive and cannot preventDefault. The Masking panel keeps this
-  // instance when another mask is selected, so the listener follows the scope.
+  // Attached natively and non-passive so a Shift+wheel does not also scroll
+  // the dock; React's onWheel is passive and cannot preventDefault. The Masking
+  // panel keeps this instance when another mask is selected, so the listener
+  // follows the scope.
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      const next = boardWheel(live(), e);
+      if (!next) return;
       e.preventDefault();
-      apply(wheelSaturation(live(), e.deltaY));
+      apply(next);
       commitSoon();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -160,12 +176,22 @@ export function ColourCorrectionPanel() {
     setSelected(pickDot(params, a, b));
   };
 
+  const followModifiers = (e: { ctrlKey: boolean; metaKey: boolean }) => setShortcutHeld(e.ctrlKey || e.metaKey);
+
   const onPointerDown = (e: CanvasPointerEvent) => {
     if (e.button !== 0) return;
+    followModifiers(e);
     e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus({ preventScroll: true });
     pressRef.current = { x: e.clientX, y: e.clientY, moved: false };
+    e.currentTarget.focus({ preventScroll: true });
     setPressing(true);
+  };
+
+  // Keyboard focus picks the light dot so the arrows have something to move; a
+  // press keeps whatever the hover picked, nothing included.
+  const onFocus = () => {
+    if (pressRef.current || selected) return;
+    setSelected("hi");
   };
 
   const onPointerUp = () => {
@@ -181,6 +207,13 @@ export function ColourCorrectionPanel() {
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
+    followModifiers(e);
+    const pick = PICK_KEYS[e.key];
+    if (pick) {
+      e.preventDefault();
+      setSelected(pick);
+      return;
+    }
     const dir = ARROWS[e.key];
     if (!dir || !selected) return;
     e.preventDefault();
@@ -195,6 +228,10 @@ export function ColourCorrectionPanel() {
     h("canvas", {
       ref: canvasRef,
       tabIndex: 0,
+      // Core's bare-key shortcuts (←/→ change the photo) defer to the board
+      // while it owns the arrows, and only then: with no dot picked they reach
+      // the app as usual.
+      "data-keyboard-capture": selected && !shortcutHeld ? "" : undefined,
       title: TOOLTIP,
       "aria-label": "Colour board: light dot tints highlights, dark dot tints shadows",
       style: {
@@ -204,7 +241,6 @@ export function ColourCorrectionPanel() {
         borderRadius: 4,
         background: tokens.surface0,
         touchAction: "none",
-        outline: "none",
         cursor: pressing && selected ? "grabbing" : selected ? "grab" : "default",
       },
       onPointerDown,
@@ -213,6 +249,9 @@ export function ColourCorrectionPanel() {
       onPointerCancel: onPointerUp,
       onDoubleClick,
       onKeyDown,
+      onKeyUp: followModifiers,
+      onFocus,
+      onBlur: () => setShortcutHeld(false),
     }),
   );
 
@@ -223,7 +262,7 @@ export function ColourCorrectionPanel() {
     max: SATURATION_MAX,
     step: 0.01,
     defaultValue: DEFAULT_PARAMS.saturation,
-    onChange: (v: number) => apply({ ...live(), saturation: v }),
+    onChange: (v: number) => apply(setSaturation(live(), v)),
     onCommit: commit,
   });
 
@@ -239,18 +278,7 @@ export function ColourCorrectionPanel() {
     },
   });
 
-  const hint = h(
-    "p",
-    { style: { margin: "2px 0 0", fontSize: 10, color: tokens.textMuted, lineHeight: 1.35 } },
-    "Drag the light dot to tint highlights and the dark dot to tint shadows · wheel sets saturation · arrows nudge the picked dot · double-click resets.",
-  );
-
-  return h(
-    "div",
-    { style: { display: "flex", flexDirection: "column", gap: 6, padding: 8 } },
-    board,
-    saturation,
-    presets,
-    hint,
-  );
+  // Channel Mixer's layout: the dock's 12 px inset, none inside a mask's card,
+  // which has its own.
+  return h(Stack, { gap: 6, style: scope.maskId === null ? { padding: 12 } : undefined }, board, saturation, presets);
 }

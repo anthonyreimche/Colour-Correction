@@ -14,6 +14,7 @@ const check = (name, ok, detail) => {
 };
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 const uses = (src, ident) => new RegExp(`\\b${ident}\\b`).test(src);
+const sorted = (keys) => [...keys].sort().join();
 
 // The source as the host's GLSL preprocessor leaves it for a photo at
 // `version`: the `#if SL_PROCESS_VERSION >= n` branches resolved and the
@@ -101,9 +102,14 @@ for (const [key, def, min, max] of want) {
   const u = stage.uniforms.find((x) => x.key === key);
   check(`${key}: default ${def}, range ${min}..${max}, labelled`, !!u && u.default === def && !!u.range && u.range.min === min && u.range.max === max && typeof u.label === "string" && u.label.length > 0);
   check(`${key} drives the inline GLSL`, uses(inline, key));
+  const step = key === "saturation" ? 0.01 : 0.05;
+  check(`${key}: step ${step}, what the panel stores`, !!u && !!u.range && u.range.step === step, u && u.range && String(u.range.step));
 }
 
 check("gated: the branch is skipped at the defaults", /\bsaturation\s*!=\s*1\.0\b/.test(inline) && ["hia", "hib", "loa", "lob"].every((k) => new RegExp(`\\b${k}\\s*!=\\s*0\\.0\\b`).test(inline)));
+const dormant = stage.dormantWhen || {};
+check("dormant at rest: every uniform key is listed", sorted(Object.keys(dormant)) === sorted(stage.uniforms.map((u) => u.key)), Object.keys(dormant).join());
+check("dormant at rest: each entry is its uniform's default", stage.uniforms.every((u) => dormant[u.key] === u.default), JSON.stringify(dormant));
 
 // Helper names the host will namespace — every one defined must be used, and
 // nothing the inline calls beyond host builtins may be undefined.

@@ -206,6 +206,25 @@ check("defaults: no shift, saturation 1", sameParams(M.DEFAULT_PARAMS, P(0, 0, 0
   let s = M.DEFAULT_PARAMS;
   for (let i = 0; i < 3; i++) s = M.wheelSaturation(s, 1);
   check("wheel steps land on hundredths (no float dust in saved edits)", s.saturation === 0.7);
+
+  check("dot step is the finest nudge (0.5 x Ctrl's 0.1)", M.DOT_STEP === 0.05);
+  const dragged = M.moveDot(p, "hi", -24.999999680678794, 12.333);
+  check("a drag lands the dot on the dot step", dragged.hia === -25 && dragged.hib === 12.35, `${dragged.hia}, ${dragged.hib}`);
+  const nudged = M.nudgeDot(P(0, 0, 0.1, 0), "hi", 0.2, 0);
+  check("a nudge leaves no float dust", nudged.hia === 0.3, String(nudged.hia));
+
+  const typed = M.setSaturation(p, 1.234);
+  check("typed saturation snaps to the slider's 0.01 step", typed.saturation === 1.23, String(typed.saturation));
+  const typed2 = M.setSaturation(p, 2.555).saturation;
+  check("typed saturation keeps no more than hundredths", typed2 === 2.55 || typed2 === 2.56, String(typed2));
+  check("typed saturation clamps to +-3", M.setSaturation(p, 4).saturation === 3 && M.setSaturation(p, -9).saturation === -3);
+  check("typed saturation keeps the dots", sameParams(M.setSaturation(p, 0.5), P(1, 2, 3, 4, 0.5)));
+
+  check("a plain wheel is not the board's (the panel scrolls)", M.boardWheel(p, { shiftKey: false, deltaX: 0, deltaY: -100 }) === null);
+  const shiftUp = M.boardWheel(p, { shiftKey: true, deltaX: 0, deltaY: -100 });
+  check("Shift+wheel up raises saturation by 0.1", !!shiftUp && near(shiftUp.saturation, 1.6, 1e-12));
+  const shiftSideways = M.boardWheel(p, { shiftKey: true, deltaX: 100, deltaY: 0 });
+  check("Shift+wheel read from deltaX when Shift turns the wheel horizontal", !!shiftSideways && near(shiftSideways.saturation, 1.4, 1e-12));
 }
 
 // ── the colour board's cells (draw) ──────────────────────────────────────────
