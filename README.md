@@ -21,7 +21,8 @@ swatch grid that follows the saturation. The **dark dot** is the shadow tint,
 the **light dot** the highlight tint, and a line joins them.
 
 - **Hover** picks the dot under the pointer (within five units; when both sit
-  together, the light dot on top wins); **drag** moves it.
+  together, the light dot on top wins); **drag** moves it, and hold **Shift**
+  while dragging for fine control.
 - **Double-click** resets the picked dot, or everything — saturation
   included — when nothing is picked.
 - **Shift+wheel** over the board steps saturation by 0.1. A plain wheel
@@ -50,9 +51,11 @@ the **light dot** the highlight tint, and a line joins them.
   current processing: on a photo edited in an earlier Safelight, use Update
   processing first.
 
-The board sits on the panel's themed surface; the dots stay dark and light grey
-because they mean something: the light dot is the highlights, the dark dot the
-shadows. Hover the board for a reminder of the controls.
+The board is Safelight's own colour plane (from 1.2.0, on Safelight 3.2.10 or
+newer), on the panel's themed surface, so it behaves like Safelight's other
+colour controls and your knob style shapes its dots. The dots stay dark and
+light grey because they mean something: the light dot is the highlights, the
+dark dot the shadows. Hover the board for a reminder of the controls.
 
 ## The math
 
@@ -94,9 +97,11 @@ pixel.
 `npm test` runs on the CPU: the model against a transcription of the original
 module's `process()` on a grid of Lab values and parameter sets, the Lab
 plumbing (grey is neutral, sRGB 0.5 is L = 53.39, exact round trips), the
-presets verbatim, the board mapping and the picking rule, wheel and arrow
-clamps, Shift-only wheel stepping, values snapped to their steps, the swatch
-colours, and the param-bag contract. A second script pins
+presets verbatim, the edits the board's gestures make (drags and nudges
+landing on the dot step, resets, wheel clamps), Shift-only wheel stepping,
+values snapped to their steps, the swatch colours, and the param-bag contract.
+The board's mapping, picking and keys are Safelight's colour plane, whose own
+tests pin them to this extension's earlier board. A second script pins
 the GPU stage's contract: the phase, the five uniforms and their defaults, the
 gate and the dormant values that idle the shader at the defaults, zero texture
 fetches, no bare integer literals, that the stage runs inside masks, and that
@@ -104,11 +109,11 @@ the shader's matrices are formatted from the model's constants so the two can
 never drift apart. A third checks the registration: the panel serves masks too
 and owns exactly the five keys it writes and the stage reads. A fourth checks
 the panel: the kit's Stack with the dock's padding (none inside a mask), the
-controls in the board's tooltip rather than in panel text, the board taking
-its arrow keys before the app's photo shortcuts only while a dot is picked,
-the app's Ctrl and Cmd shortcuts (undo, redo) left to the app while the board
-has focus, keyboard picking, core's focus ring left on the board, a plain
-wheel left to the panel, and typed saturation snapped to the slider's step.
+controls in the board's tooltip rather than in panel text, the board as
+Safelight's colour plane with the original module's extent, cells, pick radius,
+arrow step and cell colours, its drags, nudges and resets stored as before, a
+plain wheel left to the panel, and typed saturation snapped to the slider's
+step.
 
 `npm run test:gpu` runs the stage through a Safelight checkout's WebGL harness
 (headless Chromium on SwiftShader): the shader compiles inside the develop
@@ -124,7 +129,7 @@ dev dependencies installed.
 Install from the Safelight **Extensions** window, or load this folder via
 Developer Tools ▸ Extensions during development. A **Colour Correction** panel
 appears in Develop (right dock). Build from source with `npm install && npm run
-build` (outputs `dist/index.js`). Needs Safelight 3.2.0 or newer.
+build` (outputs `dist/index.js`). Needs Safelight 3.2.10 or newer.
 
 ## License & credits
 

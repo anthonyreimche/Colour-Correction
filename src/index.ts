@@ -18,7 +18,7 @@ const PANEL_ID = `${BASE_ID}.panel`;
 function resetPanel(): void {
   const store = api().stores.useDevelopStore.getState();
   store.setDynParams(bagPatch(DEFAULT_PARAMS));
-  void store.commitEdit("Colour Correction reset");
+  void store.commitEdit("Colour Correction reset", { detail: "All settings" });
 }
 
 export function activate(host: SafelightAPI): void {

@@ -1,8 +1,12 @@
-// The panel: one kit Stack holding the board, the saturation slider and the
-// presets, with every instruction in the board's tooltip and no help text in
-// the panel itself; Channel Mixer's padding; the board's keys, focus and wheel
-// following core's conventions; saturation stored on the slider's step.
+// The panel: one kit Stack holding core's colour board (ColourPlane), the
+// saturation slider and the presets, with every instruction in the board's
+// tooltip and no help text in the panel itself; Channel Mixer's padding;
+// Shift+wheel over the board stepping saturation; and the board's edits
+// stored as 1.1.3 stored them. Core's ColourPlane turns the pointer and keys
+// into points with 1.1.3's board maths, picking and keys (its own tests pin
+// them); these pin that the panel stores what the plane hands it, as 1.1.3 did.
 const path = require("path");
+const M = require(path.join(__dirname, ".build", "model.js"));
 const { initRuntime } = require(path.join(__dirname, ".build", "runtime.js"));
 const { ColourCorrectionPanel } = require(path.join(__dirname, ".build", "Panel.js"));
 
@@ -15,41 +19,43 @@ const check = (name, ok, detail) => {
 const Stack = function Stack() {};
 const Slider = function Slider() {};
 const Select = function Select() {};
+const ColourPlane = function ColourPlane() {};
 
 global.window = { setTimeout: () => 1, clearTimeout: () => {}, devicePixelRatio: 1 };
 
-const SELECTED = 0;
-const SHORTCUT_HELD = 3;
+const TOOLTIP =
+  "Drag the light dot to tint highlights and the dark dot to tint shadows; hold Shift for fine control. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.";
 
-// One render with hook state seeded by slot index (the panel's useState order:
-// selected, size, pressing, shortcut modifier held). Setter calls and effects
-// are recorded so a check can drive a handler and read what the panel asked for.
-function render({ maskId = null, bag = {}, selected = null, held = false } = {}) {
-  const seeds = [selected, 240, false, held];
-  const sets = [];
+// One render. Effects and every scope write and commit are recorded, so a
+// check can drive a handler and read what the panel asked for.
+function render({ maskId = null, bag = {}, follow = false } = {}) {
   const effects = [];
   const patches = [];
-  let slot = 0;
+  const commits = [];
+  const details = [];
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
-    useState: (init) => {
-      const i = slot++;
-      return [i < seeds.length ? seeds[i] : init, (v) => sets.push([i, v])];
-    },
+    useState: (init) => [typeof init === "function" ? init() : init, () => {}],
     useRef: (init) => ({ current: init }),
     useEffect: (fn) => effects.push(fn),
   };
   initRuntime({
     react,
-    components: { Slider },
-    ui: { Select, Stack, tokens: { surface0: "var(--color-surface-0)" } },
+    components: { Slider, ColourPlane },
+    ui: { Select, Stack },
     develop: {
       useParamScope: () => ({
         maskId,
         getParam: (k) => bag[k],
         getParams: () => bag,
-        setParams: (patch) => patches.push(patch),
-        commit: () => {},
+        setParams: (patch) => {
+          patches.push(patch);
+          if (follow) Object.assign(bag, patch);
+        },
+        commit: (label, options) => {
+          commits.push(label);
+          details.push(options && options.detail);
+        },
       }),
     },
   });
@@ -61,23 +67,15 @@ function render({ maskId = null, bag = {}, selected = null, held = false } = {})
     for (const c of node.children || []) walk(c);
   };
   walk(root);
-  const canvas = nodes.find((n) => n.type === "canvas");
-  const picked = () => sets.filter(([i]) => i === SELECTED).map(([, v]) => v);
-  const heldSets = () => sets.filter(([i]) => i === SHORTCUT_HELD).map(([, v]) => v);
-  return { root, nodes, canvas, effects, patches, picked, heldSets };
+  const plane = nodes.find((n) => n.type === ColourPlane);
+  return { root, nodes, plane, effects, patches, commits, details };
 }
 
-const key = (k, mods = {}) => {
-  const e = { key: k, shiftKey: false, ctrlKey: false, metaKey: false, prevented: false, ...mods };
-  e.preventDefault = () => {
-    e.prevented = true;
-  };
-  return e;
-};
+const P = (loa, lob, hia, hib, saturation = 1) => M.bagPatch({ loa, lob, hia, hib, saturation });
 
 // ── markup ───────────────────────────────────────────────────────────────────
 {
-  const { root, nodes, canvas } = render();
+  const { root, nodes, plane } = render();
   const texts = (node) => (node.children || []).filter((c) => typeof c === "string");
   check("the root is the kit's Stack", root.type === Stack);
   check(
@@ -86,116 +84,94 @@ const key = (k, mods = {}) => {
     JSON.stringify(root.props.style),
   );
   check("the Stack holds the board, the slider and the presets", root.children.length === 3 && root.children[1].type === Slider && root.children[2].type === Select);
+  check("the board is core's ColourPlane, with no canvas of its own", !!plane && !nodes.some((n) => n.type === "canvas"));
   check("no paragraph or loose text in the panel", !nodes.some((n) => n.type === "p") && nodes.every((n) => texts(n).length === 0));
   check("no inline font size anywhere", nodes.every((n) => !n.props.style || n.props.style.fontSize === undefined));
-  check(
-    "the board keeps core's keyboard focus ring (no inline outline to override :focus-visible or the strong ring)",
-    !!canvas && !!canvas.props.style && !("outline" in canvas.props.style) && !("outlineStyle" in canvas.props.style),
-    canvas && JSON.stringify(canvas.props.style),
-  );
-  check(
-    "the board's tooltip carries every instruction",
-    !!canvas &&
-      canvas.props.title ===
-        "Drag the light dot to tint highlights and the dark dot to tint shadows. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.",
-    canvas && canvas.props.title,
-  );
+  check("the board's tooltip carries every instruction", plane.props.title === TOOLTIP, plane.props.title);
+  check("the board keeps its name for screen readers", plane.props.label === "Colour board: light dot tints highlights, dark dot tints shadows");
 }
 {
   const { root } = render({ maskId: "m1" });
   check("in a mask: no padding of its own (the mask card has it)", root.props.gap === 6 && root.props.style === undefined, JSON.stringify(root.props.style));
 }
 
-// ── keys ─────────────────────────────────────────────────────────────────────
+// ── the board ────────────────────────────────────────────────────────────────
 {
-  const none = render().canvas;
-  check("nothing picked: the board leaves the app's shortcuts alone", none.props["data-keyboard-capture"] === undefined);
-  const hi = render({ selected: "hi" }).canvas;
-  check("a dot picked: the board takes its keys before the app's shortcuts (prev/next photo)", hi.props["data-keyboard-capture"] === "");
-
-  for (const k of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
-    const r = render({ selected: "hi" });
-    const e = key(k);
-    r.canvas.props.onKeyDown(e);
-    check(`${k} nudges the picked dot and is consumed`, e.prevented && r.patches.length === 1);
+  const { plane } = render({ bag: P(-3.55, 0, 0.95, -4.5, 1.2) });
+  const p = plane.props;
+  check("darktable's board: +-40 a/b, 8x8 cells, the dots joined", p.extent === 40 && p.cells === 8 && p.joined === true);
+  check("darktable's pick radius (5) and arrow step (0.5)", p.pickRadius === 5 && p.keyStep === 0.5);
+  check(
+    "the dark dot is the shadow tint, then the light dot the highlight tint, drawn on top",
+    JSON.stringify(p.points) ===
+      JSON.stringify([
+        { label: "Shadows", x: -3.55, y: 0, tone: "dark" },
+        { label: "Highlights", x: 0.95, y: -4.5, tone: "light" },
+      ]),
+    JSON.stringify(p.points),
+  );
+  const L = 53.390011;
+  let worst = 0;
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 8; j++) {
+      const spread = 1.2 * L * 0.05 * 40;
+      const rgb = M.linearSrgbFromLab([L, spread * (i / 7 - 0.5), spread * (j / 7 - 0.5)]).map(M.linearToSrgb);
+      const got = p.colour(i / 7, j / 7);
+      worst = Math.max(worst, ...got.map((v, k) => Math.abs(v - rgb[k])));
+    }
   }
-
-  const up = render();
-  const pgUp = key("PageUp");
-  up.canvas.props.onKeyDown(pgUp);
-  check("Page Up picks the light dot", pgUp.prevented && up.picked().join() === "hi", up.picked().join());
-  const down = render({ selected: "hi" });
-  const pgDown = key("PageDown");
-  down.canvas.props.onKeyDown(pgDown);
-  check("Page Down picks the dark dot", pgDown.prevented && down.picked().join() === "lo", down.picked().join());
-
-  const tabbed = render();
-  tabbed.canvas.props.onFocus();
-  check("focusing the board from the keyboard picks the light dot", tabbed.picked().join() === "hi", tabbed.picked().join());
-  const kept = render({ selected: "lo" });
-  kept.canvas.props.onFocus();
-  check("focus keeps a dot already picked", kept.picked().length === 0);
-  const clicked = render();
-  clicked.canvas.props.onPointerDown({
-    button: 0,
-    pointerId: 1,
-    clientX: 0,
-    clientY: 0,
-    currentTarget: { setPointerCapture: () => {}, focus: () => clicked.canvas.props.onFocus() },
-  });
-  check("a press on empty board picks nothing", clicked.picked().length === 0, clicked.picked().join());
+  check("each cell is darktable's board colour at the saturation", worst < 1e-12, `max ${worst.toExponential(1)}`);
 }
 
-// ── the app's Ctrl/Cmd shortcuts (undo, redo, copy, paste) ─────────────────────
-// Core reads data-keyboard-capture as a text field and keeps Ctrl/Cmd+Z, Y, A,
-// C, V and X for it, so the board must not carry it while Ctrl or Cmd is down.
+// ── edits: stored as 1.1.3 stored them ───────────────────────────────────────
 {
-  const held = render({ selected: "hi", held: true }).canvas;
-  check("a dot picked with Ctrl or Cmd held: the board leaves Ctrl+Z / Ctrl+Y to the app", held.props["data-keyboard-capture"] === undefined);
-
-  for (const [k, mods] of [
-    ["Control", { ctrlKey: true }],
-    ["Meta", { metaKey: true }],
+  const r = render({ bag: P(1, 2, 3, 4, 1.5) });
+  r.plane.props.onChange(1, { x: -24.999999680678794, y: 12.333 });
+  const hi = r.patches[0];
+  check("a drag of the light dot lands on the dot step", hi[M.paramKey("hia")] === -25 && hi[M.paramKey("hib")] === 12.35 && hi[M.paramKey("loa")] === 1, JSON.stringify(hi));
+  r.plane.props.onChange(0, { x: 5.0249, y: -7 });
+  const lo = r.patches[1];
+  check("a drag of the dark dot moves the shadow tint only", lo[M.paramKey("loa")] === 5 && lo[M.paramKey("lob")] === -7 && lo[M.paramKey("hia")] === 3, JSON.stringify(lo));
+  r.plane.props.onChange(1, { x: 0.1 + 0.2, y: 4 });
+  check("a nudge leaves no float dust", r.patches[2][M.paramKey("hia")] === 0.3, String(r.patches[2][M.paramKey("hia")]));
+  check("no commit while the gesture runs", r.commits.length === 0);
+  r.plane.props.onCommit();
+  check("the gesture's end commits as Colour Correction", r.commits.join() === "Colour Correction");
+}
+{
+  const r = render({ bag: P(1, 2, 3, 4, 1.5), follow: true });
+  r.plane.props.onChange(0, { x: 5, y: -7 });
+  r.plane.props.onChange(0, { x: 6, y: -8 });
+  r.plane.props.onCommit();
+  check("a dot drag's step says where the dot ended", r.details[0] === "Shadows 6, -8", String(r.details[0]));
+  r.plane.props.onChange(1, { x: 9, y: 5 });
+  r.plane.props.onCommit();
+  check("each gesture's detail starts from its own start", r.details[1] === "Highlights 9, 5", String(r.details[1]));
+  r.plane.props.onReset(null);
+  check("resetting everything lists what moved", r.details[2] === "Shadows 0, 0 · Highlights 0, 0 · Saturation 1", String(r.details[2]));
+}
+{
+  const r = render({ bag: P(1, 2, 3, 4, 1.5), follow: true });
+  const sat = r.nodes.find((n) => n.props && n.props.label === "Saturation");
+  sat.props.onChange(2);
+  sat.props.onCommit();
+  check("a saturation step alone has no detail", r.details[0] === undefined);
+}
+{
+  for (const [index, want, name] of [
+    [0, [0, 0, 3, 4, 1.5], "the shadow dot only"],
+    [1, [1, 2, 0, 0, 1.5], "the highlight dot only"],
+    [null, [0, 0, 0, 0, 1], "everything, saturation included"],
   ]) {
-    const r = render({ selected: "hi" });
-    r.canvas.props.onKeyDown(key(k, mods));
-    check(`pressing ${k} on the board hands the app its shortcuts`, r.heldSets().join() === "true", r.heldSets().join());
+    const r = render({ bag: P(1, 2, 3, 4, 1.5) });
+    r.plane.props.onReset(index);
+    const got = M.readParams(r.patches[0] || {});
+    check(
+      `double-click on ${index === null ? "nothing" : index === 0 ? "the dark dot" : "the light dot"} resets ${name}, as one step`,
+      JSON.stringify([got.loa, got.lob, got.hia, got.hib, got.saturation]) === JSON.stringify(want) && r.commits.length === 1,
+      JSON.stringify(got),
+    );
   }
-  for (const k of ["Control", "Meta"]) {
-    const r = render({ selected: "hi", held: true });
-    r.canvas.props.onKeyUp(key(k));
-    check(`releasing ${k} gives the board its arrows back`, r.heldSets().join() === "false", r.heldSets().join());
-  }
-  const left = render({ selected: "hi", held: true });
-  left.canvas.props.onBlur();
-  check("leaving the board forgets a held Ctrl", left.heldSets().join() === "false", left.heldSets().join());
-
-  const pressed = render({ selected: "hi" });
-  pressed.canvas.props.onPointerDown({
-    button: 0,
-    pointerId: 1,
-    clientX: 0,
-    clientY: 0,
-    ctrlKey: true,
-    metaKey: false,
-    currentTarget: { setPointerCapture: () => {}, focus: () => {} },
-  });
-  check("a press with Ctrl already held hands the app its shortcuts", pressed.heldSets().join() === "true", pressed.heldSets().join());
-
-  for (const [k, mods] of [
-    ["z", { ctrlKey: true }],
-    ["Z", { ctrlKey: true, shiftKey: true }],
-    ["y", { ctrlKey: true }],
-  ]) {
-    const r = render({ selected: "hi", held: true });
-    const e = key(k, mods);
-    r.canvas.props.onKeyDown(e);
-    check(`Ctrl+${mods.shiftKey ? "Shift+" : ""}${k.toUpperCase()} on the board is left to the app`, !e.prevented && r.patches.length === 0);
-  }
-  const fine = render({ selected: "hi", held: true });
-  const ctrlArrow = key("ArrowUp", { ctrlKey: true });
-  fine.canvas.props.onKeyDown(ctrlArrow);
-  check("Ctrl+arrow still nudges the picked dot finely", ctrlArrow.prevented && fine.patches.length === 1);
 }
 
 // ── README ───────────────────────────────────────────────────────────────────
@@ -203,8 +179,6 @@ const key = (k, mods = {}) => {
   const readme = require("fs").readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
   check("the README does not promise Tab reaches the board (Tab hides the panels)", !/\bTab to the board\b/i.test(readme) && /Hide \/ show all panels/.test(readme));
   check("the README names Shift+Tab as a keyboard way onto the board", /Shift\+Tab\*{0,2} from/i.test(readme));
-  // Tab order inside the panel: board, the slider's track, its value box,
-  // Presets. One Shift+Tab from the value box only reaches the track.
   check(
     "the README sends Shift+Tab from the Saturation slider itself, not its value box",
     /Shift\+Tab\*{0,2} from the Saturation\s+slider(?!'s)\b/i.test(readme) && !/Shift\+Tab\*{0,2} from the Saturation\s+slider's value box/i.test(readme),
@@ -214,16 +188,17 @@ const key = (k, mods = {}) => {
     /Tab\s+from\s+the\s+board\s+moves\s+on\s+to\s+the\s+Saturation\s+slider/i.test(readme) && /from the panel\s+header/i.test(readme) && !/Forward Tab hides the panels instead/i.test(readme),
   );
   check("the README does not say Tab never reaches the board (Shift+Tab does)", !/\bTab doesn't reach the board\b/i.test(readme) && !/click the board to give it the keys;/i.test(readme));
+  check("the README names Shift for a fine drag", /hold\s+\*{0,2}Shift\*{0,2}\s+while\s+dragging/i.test(readme));
 }
 
 // ── wheel ────────────────────────────────────────────────────────────────────
 {
   const r = render();
+  const wrap = r.root.children[0];
   const listeners = {};
-  r.canvas.props.ref.current = {
+  wrap.props.ref.current = {
     addEventListener: (type, fn) => (listeners[type] = fn),
     removeEventListener: () => {},
-    getContext: () => null,
   };
   for (const fn of r.effects) fn();
   const wheel = (mods) => {
@@ -239,6 +214,7 @@ const key = (k, mods = {}) => {
   const shifted = wheel({ shiftKey: true });
   const sat = r.patches.length === 1 ? r.patches[0]["colour-correction.lab.saturation"] : undefined;
   check("Shift+wheel over the board steps saturation", shifted.prevented && sat === 0.9, String(sat));
+  check("the wheel's board wraps core's board", wrap.children[0].type === ColourPlane);
 }
 
 // ── saturation slider ────────────────────────────────────────────────────────

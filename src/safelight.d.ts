@@ -96,7 +96,7 @@ export interface ParamScope {
   /** The stored values by qualified key, without defaults. */
   getParams(): Readonly<Record<string, unknown>>;
   setParams(patch: Record<string, unknown>): void;
-  commit(label: string): void;
+  commit(label: string, options?: { detail?: string }): void;
 }
 
 export interface SliderProps {
@@ -126,13 +126,62 @@ export interface SelectProps {
   title?: string;
 }
 
+export type Rgb = readonly [number, number, number];
+
+/** A point on the plane. Needs Safelight 3.2.10. */
+export interface ColourPlanePoint {
+    /** Its name for screen readers, such as "Shadows". */
+    label: string;
+    /** From -extent at the left to +extent at the right. */
+    x: number;
+    /** From -extent at the bottom to +extent at the top. */
+    y: number;
+    /** "light" or "dark" for a point whose brightness means something, such
+     *  as a highlight and a shadow tint; the theme's marker face otherwise. */
+    tone?: "light" | "dark";
+}
+
+export interface ColourPlaneProps {
+    /** The board's accessible name, such as "Colour board". */
+    label: string;
+    /** Later points draw over earlier ones and win a tie when picked. */
+    points: readonly ColourPlanePoint[];
+    /** Both axes run from -extent to +extent. */
+    extent: number;
+    /** The colour of the cell at `u` from 0 at the left to 1 at the right and
+     *  `v` from 0 at the bottom to 1 at the top, ends included: display sRGB
+     *  0 to 1. */
+    colour(u: number, v: number): Rgb;
+    /** Cells along each side. Default 8. */
+    cells?: number;
+    /** A line joins the points in order. */
+    joined?: boolean;
+    /** How near, in plane units, the pointer picks a point. Default extent / 8. */
+    pickRadius?: number;
+    /** One arrow key's move, in plane units; Shift moves 10 times as far and
+     *  Ctrl a tenth. Default extent / 80. */
+    keyStep?: number;
+    /** Live while a drag lasts, and once for each key. Points come clamped to
+     *  the plane; snap them to a step of your own if you keep one. */
+    onChange(index: number, point: {
+        x: number;
+        y: number;
+    }): void;
+    /** A drag ended, or a run of keys: commit one undo step. */
+    onCommit?(): void;
+    /** A double-click: `index` is the picked point, or null with none picked. */
+    onReset?(index: number | null): void;
+    /** Tooltip for the board, such as what its points set. */
+    title?: string;
+}
+
 export interface DevelopState {
   /** Extension params by qualified key ("<stageId>.<uniform>"). Each value is
    *  whatever the owning extension wrote, so the host can only type it as
    *  unknown; readParams narrows this extension's own keys. */
   paramBag: Record<string, unknown>;
   setDynParams(patch: Record<string, unknown>): void;
-  commitEdit(label: string): Promise<void>;
+  commitEdit(label: string, options?: { detail?: string }): Promise<void>;
 }
 
 export interface DevelopStore {
@@ -150,6 +199,7 @@ export interface SafelightAPI {
   registerPanel(c: PanelContribution): void;
   components: {
     Slider: ComponentType<SliderProps>;
+    ColourPlane: ComponentType<ColourPlaneProps>;
   };
   stores: {
     useDevelopStore: DevelopStore;

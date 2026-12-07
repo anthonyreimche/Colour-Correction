@@ -65,7 +65,7 @@ check(
     ),
 );
 const manifest = require(path.join(__dirname, "..", "safelight.json"));
-check("needs Safelight 3.2.0, the first to define SL_PROCESS_VERSION", manifest.minAppVersion === "3.2.0", manifest.minAppVersion);
+check("needs Safelight 3.2.10, the first with the colour plane (SL_PROCESS_VERSION came in 3.2.0)", manifest.minAppVersion === "3.2.10", manifest.minAppVersion);
 
 check("stage id is the model's", stage.id === M.STAGE_ID, stage.id);
 check("named for the panel", stage.name === "Colour Correction");

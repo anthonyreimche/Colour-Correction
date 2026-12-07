@@ -4,8 +4,9 @@
 // tint at L = 0 and a highlight tint at L = 100, linearly in between, then
 // scales both by a global saturation. Its GUI is an a/b "colour board" with a
 // dark dot for the shadow tint and a light dot for the highlight tint. The
-// parameters, ranges, presets, board mapping and picking rules here are the
-// C's, so the tool feels the way darktable users know it.
+// parameters, ranges, presets, edits and board colours here are the C's, and
+// core's colour plane draws the board with its mapping and picking rules, so
+// the tool feels the way darktable users know it.
 //
 // Reference: darktable src/iop/colorcorrection.c.
 
@@ -175,30 +176,12 @@ export const PRESETS: readonly Preset[] = [
   { id: "cooling-filter", label: "Cooling filter", params: { loa: -3.55, lob: 0, hia: 0.95, hib: -4.5, saturation: 1 } },
 ];
 
-// ── the colour board (draw / motion_notify / button_press / scrolled / key) ──
+// ── the colour board's edits (motion_notify / button_press / scrolled / key) ──
+//
+// Core's ColourPlane draws the board and maps the pointer and keys onto it;
+// these turn what it hands back into stored params.
 
-/** a or b → position along a board edge of `size` px (0 = −MAX, size = +MAX). */
-export function toBoard(v: number, size: number): number {
-  return 0.5 * (size + (size * v) / BOARD_MAX);
-}
-
-/** Board position → a or b, the pointer clamped to the board first. */
-export function fromBoard(px: number, size: number): number {
-  const m = clamp(px, 0, size);
-  return ((2 * m - size) * BOARD_MAX) / size;
-}
-
-/** The dot under the pointer: within PICK_RADIUS, the nearer one; on a tie
- *  the highlight dot, which is drawn on top (darktable's `<=`). */
-export function pickDot(p: Params, a: number, b: number): Dot | null {
-  const r2 = PICK_RADIUS * PICK_RADIUS;
-  const dLo = (p.loa - a) * (p.loa - a) + (p.lob - b) * (p.lob - b);
-  const dHi = (p.hia - a) * (p.hia - a) + (p.hib - b) * (p.hib - b);
-  if (dLo < r2 && dLo < dHi) return "lo";
-  if (dHi < r2 && dHi <= dLo) return "hi";
-  return null;
-}
-
+/** A drag or an arrow nudge, which the board hands back clamped to ±MAX. */
 export function moveDot(p: Params, dot: Dot, a: number, b: number): Params {
   const sa = snap(a, DOT_STEP);
   const sb = snap(b, DOT_STEP);
@@ -212,12 +195,6 @@ export function resetDot(p: Params, dot: Dot | null): Params {
   return { ...DEFAULT_PARAMS };
 }
 
-export function nudgeDot(p: Params, dot: Dot, da: number, db: number): Params {
-  const a = clamp((dot === "lo" ? p.loa : p.hia) + da, -BOARD_MAX, BOARD_MAX);
-  const b = clamp((dot === "lo" ? p.lob : p.hib) + db, -BOARD_MAX, BOARD_MAX);
-  return moveDot(p, dot, a, b);
-}
-
 /** One wheel notch is ±0.1 of saturation (up raises it). */
 export function wheelSaturation(p: Params, deltaY: number): Params {
   if (deltaY === 0) return p;
@@ -227,6 +204,19 @@ export function wheelSaturation(p: Params, deltaY: number): Params {
 /** Saturation from the slider (dragged or typed): on its step, in range. */
 export function setSaturation(p: Params, value: number): Params {
   return { ...p, saturation: clamp(snap(value, SATURATION_STEP), SATURATION_MIN, SATURATION_MAX) };
+}
+
+/** What a step changed, as the board shows it: each dot that moved with its
+ *  a and b, and the saturation. Undefined when one value moved, which the
+ *  step's label already names. */
+export function describeChange(before: Params, after: Params): string | undefined {
+  const moved = PARAM_KEYS.filter((key) => before[key] !== after[key]);
+  if (moved.length < 2) return undefined;
+  const parts: string[] = [];
+  if (before.loa !== after.loa || before.lob !== after.lob) parts.push(`Shadows ${after.loa}, ${after.lob}`);
+  if (before.hia !== after.hia || before.hib !== after.hib) parts.push(`Highlights ${after.hia}, ${after.hib}`);
+  if (before.saturation !== after.saturation) parts.push(`Saturation ${after.saturation}`);
+  return parts.join(" · ");
 }
 
 export interface BoardWheel {
@@ -246,17 +236,17 @@ export function boardWheel(p: Params, e: BoardWheel): Params | null {
 /** darktable's board grey: sRGB 0.5 in Lab. */
 const BOARD_GREY_L = 53.390011;
 
-/** Cell (i → a, j → b, both 0..CELLS−1): darktable's
- *  Lab(53.39, s·L·0.05·MAX·(i/7 − ½), s·L·0.05·MAX·(j/7 − ½)). */
-export function cellLab(i: number, j: number, saturation: number): Vec3 {
+/** The cell at u (→ a) and v (→ b), each 0 to 1 across the board, cell i at
+ *  i/7: darktable's Lab(53.39, s·L·0.05·MAX·(i/7 − ½), s·L·0.05·MAX·(j/7 − ½)). */
+export function cellLab(u: number, v: number, saturation: number): Vec3 {
   const L = BOARD_GREY_L;
   const spread = L * 0.05 * BOARD_MAX;
-  return [L, saturation * (spread * (i / (CELLS - 1) - 0.5)), saturation * (spread * (j / (CELLS - 1) - 0.5))];
+  return [L, saturation * (spread * (u - 0.5)), saturation * (spread * (v - 0.5))];
 }
 
 /** A cell's sRGB colour, clipped to gamut the way lcms clips the board. */
-export function cellColour(i: number, j: number, saturation: number): Vec3 {
-  const rgb = linearSrgbFromLab(cellLab(i, j, saturation));
+export function cellColour(u: number, v: number, saturation: number): Vec3 {
+  const rgb = linearSrgbFromLab(cellLab(u, v, saturation));
   return [linearToSrgb(rgb[0]), linearToSrgb(rgb[1]), linearToSrgb(rgb[2])];
 }
 

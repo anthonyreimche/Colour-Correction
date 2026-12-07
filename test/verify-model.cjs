@@ -1,6 +1,8 @@
 // The model against darktable's colorcorrection.c: the process() formula, the
-// Lab plumbing it needs, the presets, the board geometry and picking rules of
-// its GUI, and the param-bag contract the panel and the GPU stage share.
+// Lab plumbing it needs, the presets, the edits its GUI makes and the board's
+// cell colours, and the param-bag contract the panel and the GPU stage share.
+// The board's geometry and picking are core's ColourPlane, whose tests pin
+// them to this extension's 1.1.3 board.
 const path = require("path");
 const M = require(path.join(__dirname, ".build", "model.js"));
 
@@ -167,28 +169,6 @@ check("defaults: no shift, saturation 1", sameParams(M.DEFAULT_PARAMS, P(0, 0, 0
   });
 }
 
-// ── board geometry (draw / motion_notify) ────────────────────────────────────
-{
-  check("toBoard: 0 is the centre, +-MAX the edges", M.toBoard(0, 200) === 100 && M.toBoard(40, 200) === 200 && M.toBoard(-40, 200) === 0);
-  let worst = 0;
-  for (const v of [-40, -12.5, 0, 3.55, 40]) worst = Math.max(worst, Math.abs(M.fromBoard(M.toBoard(v, 173), 173) - v));
-  check("fromBoard inverts toBoard", worst < 1e-12, `max ${worst.toExponential(1)}`);
-  check("fromBoard clamps the pointer to the board", M.fromBoard(-10, 200) === -40 && M.fromBoard(250, 200) === 40);
-}
-
-// ── picking (motion_notify without a button) ─────────────────────────────────
-{
-  const p = P(10, 10, -10, -10);
-  check("inside 5 units of the shadow dot picks lo", M.pickDot(p, 12, 13) === "lo");
-  check("inside 5 units of the highlight dot picks hi", M.pickDot(p, -8, -12) === "hi");
-  check("beyond the radius picks nothing", M.pickDot(p, 16, 10) === null && M.pickDot(p, 0, 0) === null);
-  check("exactly on the radius is outside (strict <)", M.pickDot(p, 15, 10) === null);
-  const tie = P(0, 0, 6, 0);
-  check("equidistant picks hi (darktable's <= on the highlight test)", M.pickDot(tie, 3, 0) === "hi");
-  check("overlapping dots (defaults) pick hi, the one drawn on top", M.pickDot(M.DEFAULT_PARAMS, 1, 1) === "hi");
-  check("the nearer dot wins when both are in range", M.pickDot(tie, 1, 0) === "lo" && M.pickDot(tie, 5, 0) === "hi");
-}
-
 // ── editing (drag / double-click / arrows / wheel) ───────────────────────────
 {
   const p = P(1, 2, 3, 4, 1.5);
@@ -198,8 +178,8 @@ check("defaults: no shift, saturation 1", sameParams(M.DEFAULT_PARAMS, P(0, 0, 0
   check("double-click on lo resets the shadow dot only", sameParams(M.resetDot(p, "lo"), P(0, 0, 3, 4, 1.5)));
   check("double-click on hi resets the highlight dot only", sameParams(M.resetDot(p, "hi"), P(1, 2, 0, 0, 1.5)));
   check("double-click on nothing resets everything, saturation included", sameParams(M.resetDot(p, null), M.DEFAULT_PARAMS));
-  check("arrow nudge moves the selected dot by the step", sameParams(M.nudgeDot(p, "hi", 0.5, -0.5), P(1, 2, 3.5, 3.5, 1.5)) && sameParams(M.nudgeDot(p, "lo", -5, 0), P(-4, 2, 3, 4, 1.5)));
-  check("nudge clamps to +-MAX", M.nudgeDot(P(0, 0, 39.8, -39.8), "hi", 0.5, -0.5).hia === 40 && M.nudgeDot(P(0, 0, 39.8, -39.8), "hi", 0.5, -0.5).hib === -40);
+  check("the board's arrow nudge (its point plus the step, held in the board) lands on the dot", sameParams(M.moveDot(p, "hi", 3 + 0.5, 4 - 0.5), P(1, 2, 3.5, 3.5, 1.5)) && sameParams(M.moveDot(p, "lo", 1 - 5, 2), P(-4, 2, 3, 4, 1.5)));
+  check("a nudge held at the board's edge stays there", M.moveDot(P(0, 0, 39.8, -39.8), "hi", 40, -40).hia === 40 && M.moveDot(P(0, 0, 39.8, -39.8), "hi", 40, -40).hib === -40);
   check("wheel up raises saturation by 0.1, down lowers it", near(M.wheelSaturation(p, -100).saturation, 1.6, 1e-12) && near(M.wheelSaturation(p, 3).saturation, 1.4, 1e-12));
   check("wheel clamps to +-3", M.wheelSaturation(P(0, 0, 0, 0, 2.95), -1).saturation === 3 && M.wheelSaturation(P(0, 0, 0, 0, -2.95), 1).saturation === -3);
   check("wheel with no vertical delta changes nothing", M.wheelSaturation(p, 0).saturation === 1.5);
@@ -210,7 +190,7 @@ check("defaults: no shift, saturation 1", sameParams(M.DEFAULT_PARAMS, P(0, 0, 0
   check("dot step is the finest nudge (0.5 x Ctrl's 0.1)", M.DOT_STEP === 0.05);
   const dragged = M.moveDot(p, "hi", -24.999999680678794, 12.333);
   check("a drag lands the dot on the dot step", dragged.hia === -25 && dragged.hib === 12.35, `${dragged.hia}, ${dragged.hib}`);
-  const nudged = M.nudgeDot(P(0, 0, 0.1, 0), "hi", 0.2, 0);
+  const nudged = M.moveDot(P(0, 0, 0.1, 0), "hi", 0.1 + 0.2, 0);
   check("a nudge leaves no float dust", nudged.hia === 0.3, String(nudged.hia));
 
   const typed = M.setSaturation(p, 1.234);
@@ -230,16 +210,25 @@ check("defaults: no shift, saturation 1", sameParams(M.DEFAULT_PARAMS, P(0, 0, 0
 // ── the colour board's cells (draw) ──────────────────────────────────────────
 {
   const L = 53.390011;
-  const lab = M.cellLab(5, 2, 0.8);
-  check("cellLab is darktable's Lab(53.390011, s*L*2*(i/7-1/2), s*L*2*(j/7-1/2))", lab[0] === L && near(lab[1], 0.8 * (L * 0.05 * 40 * (5 / 7 - 0.5)), 1e-9) && near(lab[2], 0.8 * (L * 0.05 * 40 * (2 / 7 - 0.5)), 1e-9));
+  const lab = M.cellLab(5 / 7, 2 / 7, 0.8);
+  check("cellLab at cell (i/7, j/7) is darktable's Lab(53.390011, s*L*2*(i/7-1/2), s*L*2*(j/7-1/2))", lab[0] === L && near(lab[1], 0.8 * (L * 0.05 * 40 * (5 / 7 - 0.5)), 1e-9) && near(lab[2], 0.8 * (L * 0.05 * 40 * (2 / 7 - 0.5)), 1e-9));
   let inGamut = true;
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) inGamut = inGamut && M.cellColour(i, j, 1).every((v) => v >= 0 && v <= 1);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) inGamut = inGamut && M.cellColour(i / 7, j / 7, 1).every((v) => v >= 0 && v <= 1);
   check("every cell colour is a valid sRGB triple (clipped)", inGamut);
-  const g = M.cellColour(3, 4, 0);
+  const g = M.cellColour(3 / 7, 4 / 7, 0);
   check("saturation 0 gives mid-grey cells", Math.abs(g[0] - g[1]) < 1e-9 && Math.abs(g[1] - g[2]) < 1e-9 && near(g[0], 0.5, 0.002), g.map((v) => v.toFixed(4)).join(","));
-  check("a runs left (green) to right (red)", M.cellColour(7, 3, 1)[0] > M.cellColour(0, 3, 1)[0] && M.cellColour(7, 3, 1)[1] < M.cellColour(0, 3, 1)[1]);
-  check("b runs bottom (blue) to top (yellow)", M.cellColour(3, 7, 1)[2] < M.cellColour(3, 0, 1)[2]);
-  check("negative saturation flips the board", M.cellColour(7, 3, -1)[0] < M.cellColour(0, 3, -1)[0]);
+  check("a runs left (green) to right (red)", M.cellColour(1, 3 / 7, 1)[0] > M.cellColour(0, 3 / 7, 1)[0] && M.cellColour(1, 3 / 7, 1)[1] < M.cellColour(0, 3 / 7, 1)[1]);
+  check("b runs bottom (blue) to top (yellow)", M.cellColour(3 / 7, 1, 1)[2] < M.cellColour(3 / 7, 0, 1)[2]);
+  check("negative saturation flips the board", M.cellColour(1, 3 / 7, -1)[0] < M.cellColour(0, 3 / 7, -1)[0]);
+}
+
+// ── step detail ──────────────────────────────────────────────────────────────
+{
+  const base = P(1, 2, 3, 4, 1);
+  check("one moved value has no detail", M.describeChange(base, P(1, 2, 3, 4, 1.5)) === undefined);
+  check("a dot move names the dot's a and b", M.describeChange(base, P(5, 6, 3, 4, 1)) === "Shadows 5, 6");
+  check("both dots and saturation are listed in board order", M.describeChange(base, P(0, 0, 0, 0, 1)) === "Shadows 0, 0 · Highlights 0, 0");
+  check("a preset names every part it moved", M.describeChange(base, P(-1, 2, 3, 9, 0.5)) === "Shadows -1, 2 · Highlights 3, 9 · Saturation 0.5");
 }
 
 // ── param bag ────────────────────────────────────────────────────────────────

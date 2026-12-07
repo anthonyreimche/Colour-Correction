@@ -1,23 +1,23 @@
-let B = null;
-function Dt(t) {
-  B = t;
+let w = null;
+function tt(t) {
+  w = t;
 }
-function R() {
-  if (!B) throw new Error("[colour-correction] api used before activate()");
-  return B;
+function p() {
+  if (!w) throw new Error("[colour-correction] api used before activate()");
+  return w;
 }
-const T = Object.freeze({
+const S = Object.freeze({
   loa: 0,
   lob: 0,
   hia: 0,
   hib: 0,
   saturation: 1
-}), P = 40, H = -3, F = 3, it = 0.01, _t = 0.1, Lt = 0.5, U = 0.05, q = 5, L = 8, I = (t, o, n) => t < o ? o : t > n ? n : t, K = (t, o) => Math.round(Math.round(t / o) * o * 100) / 100;
-function N(t) {
-  const o = I(t, 0, 1);
+}), y = 40, I = -3, O = 3, j = 0.01, ot = 0.1, nt = 0.5, C = 0.05, et = 5, at = 8, X = (t, o, n) => t < o ? o : t > n ? n : t, D = (t, o) => Math.round(Math.round(t / o) * o * 100) / 100;
+function R(t) {
+  const o = X(t, 0, 1);
   return o < 31308e-7 ? o * 12.92 : 1.055 * Math.pow(o, 1 / 2.4) - 0.055;
 }
-const x = [0.96422, 1, 0.82521], lt = [
+const A = [0.96422, 1, 0.82521], H = [
   0.4360747,
   0.3850649,
   0.1430804,
@@ -28,98 +28,89 @@ const x = [0.96422, 1, 0.82521], lt = [
   0.0971045,
   0.7141733
 ];
-function It(t) {
-  const [o, n, r, c, s, f, h, a, m] = t, S = s * m - f * a, d = -(c * m - f * h), u = c * a - s * h, b = o * S + n * d + r * u;
+function rt(t) {
+  const [o, n, e, r, i, h, s, l, u] = t, m = i * u - h * l, b = -(r * u - h * s), d = r * l - i * s, c = o * m + n * b + e * d;
   return [
-    S / b,
-    -(n * m - r * a) / b,
-    (n * f - r * s) / b,
-    d / b,
-    (o * m - r * h) / b,
-    -(o * f - r * c) / b,
-    u / b,
-    -(o * a - n * h) / b,
-    (o * s - n * c) / b
+    m / c,
+    -(n * u - e * l) / c,
+    (n * h - e * i) / c,
+    b / c,
+    (o * u - e * s) / c,
+    -(o * h - e * r) / c,
+    d / c,
+    -(o * l - n * s) / c,
+    (o * i - n * r) / c
   ];
 }
-const ut = It(lt), k = 216 / 24389, _ = 24389 / 27;
-function Ct(t, o) {
+const K = rt(H), T = 216 / 24389, v = 24389 / 27;
+function ct(t, o) {
   return [
     t[0] * o[0] + t[1] * o[1] + t[2] * o[2],
     t[3] * o[0] + t[4] * o[1] + t[5] * o[2],
     t[6] * o[0] + t[7] * o[1] + t[8] * o[2]
   ];
 }
-function Ot(t) {
-  const [o, n, r] = t, c = (o + 16) / 116, s = n / 500 + c, f = c - r / 200, h = s * s * s, a = f * f * f, m = h > k ? h : (116 * s - 16) / _, S = o > _ * k ? c * c * c : o / _, d = a > k ? a : (116 * f - 16) / _;
-  return Ct(ut, [m * x[0], S * x[1], d * x[2]]);
+function it(t) {
+  const [o, n, e] = t, r = (o + 16) / 116, i = n / 500 + r, h = r - e / 200, s = i * i * i, l = h * h * h, u = s > T ? s : (116 * i - 16) / v, m = o > v * T ? r * r * r : o / v, b = l > T ? l : (116 * h - 16) / v;
+  return ct(K, [u * A[0], m * A[1], b * A[2]]);
 }
-const J = [
+const M = [
   { id: "warm-tone", label: "Warm tone", params: { loa: 0, lob: 0, hia: 0, hib: 3, saturation: 1 } },
   { id: "warming-filter", label: "Warming filter", params: { loa: 3.55, lob: 0, hia: -0.95, hib: 4.5, saturation: 1 } },
   { id: "cooling-filter", label: "Cooling filter", params: { loa: -3.55, lob: 0, hia: 0.95, hib: -4.5, saturation: 1 } }
 ];
-function Q(t, o) {
-  return 0.5 * (o + o * t / P);
+function st(t, o, n, e) {
+  const r = D(n, C), i = D(e, C);
+  return o === "lo" ? { ...t, loa: r, lob: i } : { ...t, hia: r, hib: i };
 }
-function tt(t, o) {
-  return (2 * I(t, 0, o) - o) * P / o;
+function lt(t, o) {
+  return o === "lo" ? { ...t, loa: 0, lob: 0 } : o === "hi" ? { ...t, hia: 0, hib: 0 } : { ...S };
 }
-function xt(t, o, n) {
-  const r = q * q, c = (t.loa - o) * (t.loa - o) + (t.lob - n) * (t.lob - n), s = (t.hia - o) * (t.hia - o) + (t.hib - n) * (t.hib - n);
-  return c < r && c < s ? "lo" : s < r && s <= c ? "hi" : null;
+function ut(t, o) {
+  return o === 0 ? t : G(t, t.saturation - ot * Math.sign(o));
 }
-function ft(t, o, n, r) {
-  const c = K(n, U), s = K(r, U);
-  return o === "lo" ? { ...t, loa: c, lob: s } : { ...t, hia: c, hib: s };
+function G(t, o) {
+  return { ...t, saturation: X(D(o, j), I, O) };
 }
-function kt(t, o) {
-  return o === "lo" ? { ...t, loa: 0, lob: 0 } : o === "hi" ? { ...t, hia: 0, hib: 0 } : { ...T };
+function ft(t, o) {
+  if (E.filter((r) => t[r] !== o[r]).length < 2) return;
+  const e = [];
+  return (t.loa !== o.loa || t.lob !== o.lob) && e.push(`Shadows ${o.loa}, ${o.lob}`), (t.hia !== o.hia || t.hib !== o.hib) && e.push(`Highlights ${o.hia}, ${o.hib}`), t.saturation !== o.saturation && e.push(`Saturation ${o.saturation}`), e.join(" · ");
 }
-function Mt(t, o, n, r) {
-  const c = I((o === "lo" ? t.loa : t.hia) + n, -P, P), s = I((o === "lo" ? t.lob : t.hib) + r, -P, P);
-  return ft(t, o, c, s);
+function ht(t, o) {
+  return o.shiftKey ? ut(t, o.deltaY || o.deltaX) : null;
 }
-function $t(t, o) {
-  return o === 0 ? t : dt(t, t.saturation - _t * Math.sign(o));
+const bt = 53.390011;
+function dt(t, o, n) {
+  const e = bt, r = e * 0.05 * y;
+  return [e, n * (r * (t - 0.5)), n * (r * (o - 0.5))];
 }
-function dt(t, o) {
-  return { ...t, saturation: I(K(o, it), H, F) };
+function mt(t, o, n) {
+  const e = it(dt(t, o, n));
+  return [R(e[0]), R(e[1]), R(e[2])];
 }
-function zt(t, o) {
-  return o.shiftKey ? $t(t, o.deltaY || o.deltaX) : null;
-}
-const Nt = 53.390011;
-function Bt(t, o, n) {
-  const r = Nt, c = r * 0.05 * P;
-  return [r, n * (c * (t / (L - 1) - 0.5)), n * (c * (o / (L - 1) - 0.5))];
-}
-function Ut(t, o, n) {
-  const r = Ot(Bt(t, o, n));
-  return [N(r[0]), N(r[1]), N(r[2])];
-}
-const bt = "colour-correction", W = `${bt}.lab`, C = ["hia", "hib", "loa", "lob", "saturation"], X = (t) => `${W}.${t}`;
-function ht(t) {
+const Y = "colour-correction", $ = `${Y}.lab`, E = ["hia", "hib", "loa", "lob", "saturation"], z = (t) => `${$}.${t}`;
+function V(t) {
   const o = {};
-  for (const n of C) o[X(n)] = t[n];
+  for (const n of E) o[z(n)] = t[n];
   return o;
 }
-function ot(t) {
-  const o = { ...T };
-  for (const n of C) {
-    const r = t[X(n)];
-    typeof r == "number" && Number.isFinite(r) && (o[n] = r);
+function N(t) {
+  const o = { ...S };
+  for (const n of E) {
+    const e = t[z(n)];
+    typeof e == "number" && Number.isFinite(e) && (o[n] = e);
   }
   return o;
 }
-function M(t) {
+function L(t) {
   const o = t.toPrecision(10);
   return o.includes("e") ? t.toFixed(12) : o;
 }
-function nt(t) {
-  return `mat3(${[0, 3, 6, 1, 4, 7, 2, 5, 8].map((n) => M(t[n])).join(", ")})`;
+function B(t) {
+  return `mat3(${[0, 3, 6, 1, 4, 7, 2, 5, 8].map((n) => L(t[n])).join(", ")})`;
 }
-const O = M(k), D = M(_), et = `vec3(${x.map(M).join(", ")})`, Kt = `
+const _ = L(T), P = L(v), F = `vec3(${A.map(L).join(", ")})`, gt = `
 #if SL_PROCESS_VERSION >= 2
 vec3 ccDecode(vec3 y) {
   vec3 a = abs(y);
@@ -131,27 +122,27 @@ vec3 ccEncode(vec3 x) {
 }
 #endif
 float ccF(float t) {
-  return t > ${O} ? pow(t, 1.0 / 3.0) : (${D} * t + 16.0) / 116.0;
+  return t > ${_} ? pow(t, 1.0 / 3.0) : (${P} * t + 16.0) / 116.0;
 }
 vec3 ccLab(vec3 rgb) {
-  const mat3 toXyz = ${nt(lt)};
-  vec3 r = (toXyz * rgb) / ${et};
+  const mat3 toXyz = ${B(H)};
+  vec3 r = (toXyz * rgb) / ${F};
   vec3 f = vec3(ccF(r.x), ccF(r.y), ccF(r.z));
   return vec3(116.0 * f.y - 16.0, 500.0 * (f.x - f.y), 200.0 * (f.y - f.z));
 }
 vec3 ccRgb(vec3 lab) {
-  const mat3 toRgb = ${nt(ut)};
+  const mat3 toRgb = ${B(K)};
   float fy = (lab.x + 16.0) / 116.0;
   float fx = lab.y / 500.0 + fy;
   float fz = fy - lab.z / 200.0;
   float fx3 = fx * fx * fx;
   float fz3 = fz * fz * fz;
-  float xr = fx3 > ${O} ? fx3 : (116.0 * fx - 16.0) / ${D};
-  float yr = lab.x > ${D} * ${O} ? fy * fy * fy : lab.x / ${D};
-  float zr = fz3 > ${O} ? fz3 : (116.0 * fz - 16.0) / ${D};
-  return toRgb * (vec3(xr, yr, zr) * ${et});
+  float xr = fx3 > ${_} ? fx3 : (116.0 * fx - 16.0) / ${P};
+  float yr = lab.x > ${P} * ${_} ? fy * fy * fy : lab.x / ${P};
+  float zr = fz3 > ${_} ? fz3 : (116.0 * fz - 16.0) / ${P};
+  return toRgb * (vec3(xr, yr, zr) * ${F});
 }
-`, Ht = `
+`, pt = `
 {
   if (saturation != 1.0 || hia != 0.0 || hib != 0.0 || loa != 0.0 || lob != 0.0) {
 #if SL_PROCESS_VERSION >= 2
@@ -168,204 +159,126 @@ vec3 ccRgb(vec3 lab) {
 #endif
   }
 }
-`, Ft = {
+`, St = {
   hia: "highlight a",
   hib: "highlight b",
   loa: "shadow a",
   lob: "shadow b",
   saturation: "saturation"
-}, Wt = C.map((t) => ({
+}, Et = E.map((t) => ({
   key: t,
   glslType: "float",
-  default: T[t],
-  range: t === "saturation" ? { min: H, max: F, step: it } : { min: -P, max: P, step: U },
-  label: Ft[t]
+  default: S[t],
+  range: t === "saturation" ? { min: I, max: O, step: j } : { min: -y, max: y, step: C },
+  label: St[t]
 }));
-function Xt() {
+function Pt() {
   return {
-    id: W,
+    id: $,
     name: "Colour Correction",
     phase: "display-adjust",
     space: { encoding: "perceptual" },
-    glsl: Ht,
-    helpers: Kt,
-    uniforms: Wt,
+    glsl: pt,
+    helpers: gt,
+    uniforms: Et,
     // A mask's copy runs at the defaults until its board moves, so the gate
     // keeps an untouched mask bit-exact too.
     mask: { maskable: !0 },
-    dormantWhen: Object.fromEntries(C.map((t) => [t, T[t]]))
+    dormantWhen: Object.fromEntries(E.map((t) => [t, S[t]]))
   };
 }
-const p = 5, rt = 3, ct = 5, Yt = "rgb(153,153,153)", Gt = "rgb(26,26,26)", jt = "rgb(230,230,230)", Vt = (t) => `rgb(${Math.round(t[0] * 255)},${Math.round(t[1] * 255)},${Math.round(t[2] * 255)})`;
-function at(t, o, n, r, c) {
-  t.beginPath(), t.arc(o, n, r, 0, Math.PI * 2), t.fillStyle = c, t.fill();
-}
-function Zt(t, o, n, r) {
-  t.clearRect(0, 0, o, o);
-  const c = o - 2 * p, s = (a) => Math.round(c * a / L);
-  for (let a = 0; a < L; a++) {
-    const m = p + c - s(a), S = p + c - s(a + 1);
-    for (let d = 0; d < L; d++) {
-      const u = p + s(d), b = p + s(d + 1);
-      t.fillStyle = Vt(Ut(d, a, n.saturation)), t.fillRect(u, S + 1, b - u - 1, m - S - 1);
-    }
-  }
-  const f = (a) => p + Q(a, c), h = (a) => p + c - Q(a, c);
-  t.lineWidth = 2, t.strokeStyle = Yt, t.beginPath(), t.moveTo(f(n.loa), h(n.lob)), t.lineTo(f(n.hia), h(n.hib)), t.stroke(), at(t, f(n.loa), h(n.lob), r === "lo" ? ct : rt, Gt), at(t, f(n.hia), h(n.hib), r === "hi" ? ct : rt, jt);
-}
-function qt(t, o, n) {
-  const r = n - 2 * p;
-  return { a: tt(t - p, r), b: tt(r - (o - p), r) };
-}
-const Jt = "Colour Correction", Qt = 300, to = 3, oo = 10, no = 0.1, eo = {
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
-  ArrowRight: [1, 0],
-  ArrowLeft: [-1, 0]
-}, ro = {
-  PageUp: "hi",
-  PageDown: "lo"
-}, co = "Drag the light dot to tint highlights and the dark dot to tint shadows. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.";
-function st() {
-  const { createElement: t, useEffect: o, useRef: n, useState: r } = R().react, { Slider: c } = R().components, { Select: s, Stack: f, tokens: h } = R().ui, a = R().develop.useParamScope(), m = a.getParams(), S = ot(m), d = () => ot(a.getParams()), [u, b] = r(null), [y, gt] = r(240), [mt, Y] = r(!1), [St, G] = r(!1), j = n(null), $ = n(null), A = n(null), E = n(null), v = (e) => a.setParams(ht(e)), w = () => a.commit(Jt), V = () => {
-    E.current !== null && window.clearTimeout(E.current), E.current = window.setTimeout(() => {
-      E.current = null, w();
-    }, Qt);
+const vt = "Colour Correction", xt = 300, U = ["lo", "hi"], _t = "Drag the light dot to tint highlights and the dark dot to tint shadows; hold Shift for fine control. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.";
+function W() {
+  const { createElement: t, useEffect: o, useRef: n } = p().react, { Slider: e, ColourPlane: r } = p().components, { Select: i, Stack: h } = p().ui, s = p().develop.useParamScope(), l = N(s.getParams()), u = () => N(s.getParams()), m = n(null), b = n(null), d = n(null), c = (a) => {
+    d.current ?? (d.current = u()), s.setParams(V(a));
+  }, g = () => {
+    const a = d.current;
+    d.current = null;
+    const f = a && ft(a, u());
+    s.commit(vt, f ? { detail: f } : void 0);
+  }, Z = () => {
+    b.current !== null && window.clearTimeout(b.current), b.current = window.setTimeout(() => {
+      b.current = null, g();
+    }, xt);
   };
   o(
     () => () => {
-      E.current !== null && (window.clearTimeout(E.current), w());
+      b.current !== null && (window.clearTimeout(b.current), g());
     },
     []
   ), o(() => {
-    const e = j.current;
-    if (!e) return;
-    const i = new ResizeObserver((l) => {
-      const g = l[0].contentRect.width;
-      g > 0 && gt(Math.round(g));
-    });
-    return i.observe(e), () => i.disconnect();
-  }, []), o(() => {
-    const e = $.current;
-    if (!e) return;
-    const i = (l) => {
-      const g = zt(d(), l);
-      g && (l.preventDefault(), v(g), V());
+    const a = m.current;
+    if (!a) return;
+    const f = (x) => {
+      const k = ht(u(), x);
+      k && (x.preventDefault(), c(k), Z());
     };
-    return e.addEventListener("wheel", i, { passive: !1 }), () => e.removeEventListener("wheel", i);
-  }, [a.maskId]), o(() => {
-    const e = $.current;
-    if (!e) return;
-    const i = window.devicePixelRatio || 1;
-    e.width = y * i, e.height = y * i;
-    const l = e.getContext("2d");
-    l && (l.setTransform(i, 0, 0, i, 0, 0), Zt(l, y, S, u));
-  }, [m, u, y]);
-  const pt = (e) => {
-    const i = e.currentTarget.getBoundingClientRect(), l = i.width > 0 ? y / i.width : 1;
-    return qt((e.clientX - i.left) * l, (e.clientY - i.top) * l, y);
-  }, Pt = (e) => {
-    const { a: i, b: l } = pt(e), g = A.current;
-    if (g) {
-      if (!u || !g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < to) return;
-      g.moved = !0, v(ft(d(), u, i, l));
-      return;
-    }
-    b(xt(S, i, l));
-  }, z = (e) => G(e.ctrlKey || e.metaKey), yt = (e) => {
-    e.button === 0 && (z(e), e.currentTarget.setPointerCapture(e.pointerId), A.current = { x: e.clientX, y: e.clientY, moved: !1 }, e.currentTarget.focus({ preventScroll: !0 }), Y(!0));
-  }, Et = () => {
-    A.current || u || b("hi");
-  }, Z = () => {
-    const e = A.current;
-    A.current = null, Y(!1), e != null && e.moved && w();
-  }, vt = () => {
-    v(kt(d(), u)), w();
-  }, wt = (e) => {
-    z(e);
-    const i = ro[e.key];
-    if (i) {
-      e.preventDefault(), b(i);
-      return;
-    }
-    const l = eo[e.key];
-    if (!l || !u) return;
-    e.preventDefault();
-    const g = Lt * (e.shiftKey ? oo : e.ctrlKey ? no : 1);
-    v(Mt(d(), u, l[0] * g, l[1] * g)), V();
-  }, Rt = t(
+    return a.addEventListener("wheel", f, { passive: !1 }), () => a.removeEventListener("wheel", f);
+  }, [s.maskId]);
+  const q = t(
     "div",
-    { ref: j, style: { width: "100%" } },
-    t("canvas", {
-      ref: $,
-      tabIndex: 0,
-      // Core's bare-key shortcuts (←/→ change the photo) defer to the board
-      // while it owns the arrows, and only then: with no dot picked they reach
-      // the app as usual.
-      "data-keyboard-capture": u && !St ? "" : void 0,
-      title: co,
-      "aria-label": "Colour board: light dot tints highlights, dark dot tints shadows",
-      style: {
-        width: y,
-        height: y,
-        display: "block",
-        borderRadius: 4,
-        background: h.surface0,
-        touchAction: "none",
-        cursor: mt && u ? "grabbing" : u ? "grab" : "default"
-      },
-      onPointerDown: yt,
-      onPointerMove: Pt,
-      onPointerUp: Z,
-      onPointerCancel: Z,
-      onDoubleClick: vt,
-      onKeyDown: wt,
-      onKeyUp: z,
-      onFocus: Et,
-      onBlur: () => G(!1)
+    { ref: m },
+    t(r, {
+      label: "Colour board: light dot tints highlights, dark dot tints shadows",
+      title: _t,
+      points: [
+        { label: "Shadows", x: l.loa, y: l.lob, tone: "dark" },
+        { label: "Highlights", x: l.hia, y: l.hib, tone: "light" }
+      ],
+      extent: y,
+      cells: at,
+      joined: !0,
+      pickRadius: et,
+      keyStep: nt,
+      colour: (a, f) => mt(a, f, l.saturation),
+      onChange: (a, f) => c(st(u(), U[a], f.x, f.y)),
+      onCommit: g,
+      onReset: (a) => {
+        c(lt(u(), a === null ? null : U[a])), g();
+      }
     })
-  ), Tt = t(c, {
+  ), J = t(e, {
     label: "Saturation",
-    value: S.saturation,
-    min: H,
-    max: F,
+    value: l.saturation,
+    min: I,
+    max: O,
     step: 0.01,
-    defaultValue: T.saturation,
-    onChange: (e) => v(dt(d(), e)),
-    onCommit: w
-  }), At = t(s, {
+    defaultValue: S.saturation,
+    onChange: (a) => c(G(u(), a)),
+    onCommit: g
+  }), Q = t(i, {
     value: "",
     ariaLabel: "Presets",
-    options: [{ value: "", label: "Presets…" }, ...J.map((e) => ({ value: e.id, label: e.label }))],
-    onChange: (e) => {
-      const i = J.find((l) => l.id === e);
-      i && (v({ ...i.params }), w());
+    options: [{ value: "", label: "Presets…" }, ...M.map((a) => ({ value: a.id, label: a.label }))],
+    onChange: (a) => {
+      const f = M.find((x) => x.id === a);
+      f && (c({ ...f.params }), g());
     }
   });
-  return t(f, { gap: 6, style: a.maskId === null ? { padding: 12 } : void 0 }, Rt, Tt, At);
+  return t(h, { gap: 6, style: s.maskId === null ? { padding: 12 } : void 0 }, q, J, Q);
 }
-const ao = `${bt}.panel`;
-function so() {
-  const t = R().stores.useDevelopStore.getState();
-  t.setDynParams(ht(T)), t.commitEdit("Colour Correction reset");
+const At = `${Y}.panel`;
+function Tt() {
+  const t = p().stores.useDevelopStore.getState();
+  t.setDynParams(V(S)), t.commitEdit("Colour Correction reset", { detail: "All settings" });
 }
-function io(t) {
-  Dt(t), t.registerProcessingStage(Xt()), t.registerPanel({
-    id: ao,
+function yt(t) {
+  tt(t), t.registerProcessingStage(Pt()), t.registerPanel({
+    id: At,
     title: "Colour Correction",
-    component: st,
+    component: W,
     defaultDock: { module: "develop", direction: "right", order: 7, width: 268 },
     modules: ["develop"],
-    onReset: so,
+    onReset: Tt,
     // The same panel edits a mask's correction in the Masking panel's Adjust tab.
-    mask: { component: st, owns: C.map(X) }
+    mask: { component: W, owns: E.map(z) }
   });
 }
-function lo() {
-  R().unregisterProcessingStage(W);
+function Lt() {
+  p().unregisterProcessingStage($);
 }
 export {
-  io as activate,
-  lo as deactivate
+  yt as activate,
+  Lt as deactivate
 };
 //# sourceMappingURL=index.js.map
