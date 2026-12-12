@@ -1,0 +1,13 @@
+{
+  "Colour Correction": "Correction des couleurs",
+  "Colour board: light dot tints highlights, dark dot tints shadows": "Plan colorimétrique : le point clair teinte les hautes lumières, le point sombre teinte les ombres",
+  "Drag the light dot to tint highlights and the dark dot to tint shadows; hold Shift for fine control. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.": "Faites glisser le point clair pour teinter les hautes lumières et le point sombre pour teinter les ombres ; maintenez Maj pour un réglage fin. Maj+molette règle la saturation. Les touches fléchées déplacent le point sélectionné (Maj : grand pas, Ctrl : petit pas) ; Page précédente sélectionne le point clair, Page suivante le point sombre. Un double-clic réinitialise le point sélectionné, ou tout si aucun n'est sélectionné.",
+  "Shadows": "Ombres",
+  "Highlights": "Hautes lumières",
+  "Saturation": "Saturation",
+  "Presets": "Paramètres prédéfinis",
+  "Presets…": "Paramètres prédéfinis…",
+  "Warm tone": "Ton chaud",
+  "Warming filter": "Filtre réchauffant",
+  "Cooling filter": "Filtre refroidissant"
+}

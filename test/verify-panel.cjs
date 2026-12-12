@@ -43,6 +43,7 @@ function render({ maskId = null, bag = {}, follow = false } = {}) {
     react,
     components: { Slider, ColourPlane },
     ui: { Select, Stack },
+    i18n: { useT: () => (key) => key },
     develop: {
       useParamScope: () => ({
         maskId,

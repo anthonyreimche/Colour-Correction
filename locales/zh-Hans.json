@@ -1,0 +1,13 @@
+{
+  "Colour Correction": "颜色校正",
+  "Colour board: light dot tints highlights, dark dot tints shadows": "颜色板：浅色点为高光着色，深色点为阴影着色",
+  "Drag the light dot to tint highlights and the dark dot to tint shadows; hold Shift for fine control. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.": "拖动浅色点为高光着色，拖动深色点为阴影着色；按住 Shift 可精细控制。Shift+滚轮设置饱和度。方向键微移选中的点（Shift 粗调，Ctrl 细调）；Page Up 选中浅色点，Page Down 选中深色点。双击重置选中的点，未选中任何点时重置全部。",
+  "Shadows": "阴影",
+  "Highlights": "高光",
+  "Saturation": "饱和度",
+  "Presets": "预设",
+  "Presets…": "预设…",
+  "Warm tone": "暖色调",
+  "Warming filter": "暖色滤镜",
+  "Cooling filter": "冷色滤镜"
+}

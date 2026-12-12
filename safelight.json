@@ -1,7 +1,7 @@
 {
   "id": "colour-correction",
   "name": "Colour Correction",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Tint shadows and highlights separately on an a/b colour board (split-toning) and set the global saturation, in Lab.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
@@ -9,5 +9,8 @@
   "categories": ["Develop", "Color"],
   "keywords": ["colour-correction", "color-correction", "split-toning", "split-tone", "tint", "saturation", "lab"],
   "repository": "anthonyreimche/Colour-Correction",
-  "minAppVersion": "3.2.10"
+  "minAppVersion": "3.2.11",
+  "languages": {
+    "available": ["fr", "de", "zh-Hans", "zh-Hant"]
+  }
 }

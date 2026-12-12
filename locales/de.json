@@ -1,0 +1,13 @@
+{
+  "Colour Correction": "Farbkorrektur",
+  "Colour board: light dot tints highlights, dark dot tints shadows": "Farbtafel: Der helle Punkt tönt die Lichter, der dunkle Punkt die Tiefen",
+  "Drag the light dot to tint highlights and the dark dot to tint shadows; hold Shift for fine control. Shift+wheel sets saturation. Arrow keys nudge the picked dot (Shift coarse, Ctrl fine); Page Up picks the light dot, Page Down the dark one. Double-click resets the picked dot, or everything when none is picked.": "Ziehen Sie den hellen Punkt, um die Lichter zu tönen, und den dunklen Punkt, um die Tiefen zu tönen; halten Sie die Umschalttaste für feine Steuerung. Umschalt+Mausrad stellt die Sättigung ein. Die Pfeiltasten verschieben den gewählten Punkt (Umschalt grob, Strg fein); Bild auf wählt den hellen Punkt, Bild ab den dunklen. Ein Doppelklick setzt den gewählten Punkt zurück oder alles, wenn keiner gewählt ist.",
+  "Shadows": "Tiefen",
+  "Highlights": "Lichter",
+  "Saturation": "Sättigung",
+  "Presets": "Vorgaben",
+  "Presets…": "Vorgaben …",
+  "Warm tone": "Warmer Ton",
+  "Warming filter": "Wärmefilter",
+  "Cooling filter": "Kühlfilter"
+}

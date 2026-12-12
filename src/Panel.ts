@@ -53,6 +53,7 @@ export function ColourCorrectionPanel() {
   const { Slider, ColourPlane } = api().components;
   const { Select, Stack } = api().ui;
   const scope = api().develop.useParamScope();
+  const t = api().i18n.useT();
 
   const params = readParams(scope.getParams());
   // Edits are relative (a notch) or must keep the other four values, and wheel
@@ -114,11 +115,11 @@ export function ColourCorrectionPanel() {
     "div",
     { ref: wrapRef },
     h(ColourPlane, {
-      label: "Colour board: light dot tints highlights, dark dot tints shadows",
-      title: TOOLTIP,
+      label: t("Colour board: light dot tints highlights, dark dot tints shadows"),
+      title: t(TOOLTIP),
       points: [
-        { label: "Shadows", x: params.loa, y: params.lob, tone: "dark" },
-        { label: "Highlights", x: params.hia, y: params.hib, tone: "light" },
+        { label: t("Shadows"), x: params.loa, y: params.lob, tone: "dark" },
+        { label: t("Highlights"), x: params.hia, y: params.hib, tone: "light" },
       ],
       extent: BOARD_MAX,
       cells: CELLS,
@@ -136,7 +137,7 @@ export function ColourCorrectionPanel() {
   );
 
   const saturation = h(Slider, {
-    label: "Saturation",
+    label: t("Saturation"),
     value: params.saturation,
     min: SATURATION_MIN,
     max: SATURATION_MAX,
@@ -148,8 +149,8 @@ export function ColourCorrectionPanel() {
 
   const presets = h(Select, {
     value: "",
-    ariaLabel: "Presets",
-    options: [{ value: "", label: "Presets…" }, ...PRESETS.map((p) => ({ value: p.id, label: p.label }))],
+    ariaLabel: t("Presets"),
+    options: [{ value: "", label: t("Presets…") }, ...PRESETS.map((p) => ({ value: p.id, label: t(p.label) }))],
     onChange: (id: string) => {
       const preset = PRESETS.find((p) => p.id === id);
       if (!preset) return;
